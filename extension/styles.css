@@ -27,13 +27,13 @@
 }
 #subtitle-upload-button {
   color: #fff !important;
-  background: #253346 !important;
-  border: 1px solid #ffffff66 !important;
-  border-radius: 8px !important;
+  background: #192532ed !important;
+  border: 1px solid #a1ebda80 !important;
+  border-radius: 9px !important;
   padding: 9px 12px !important;
   font: 600 13px system-ui, sans-serif !important;
   cursor: pointer !important;
 }
 #subtitle-upload-button:hover, #subtitle-upload-button:focus-visible {
-  background: #405674 !important;
+  background: #2e4b50 !important;
 }

@@ -2,6 +2,12 @@
 
 A Chromium extension for loading local Sinhala and other Unicode subtitle files on Netflix and Amazon Prime Video. Not affiliated with either streaming service.
 
+## What's new in v2.1.1
+
+- Refreshed compact dark popup, clearer player connection status and timing controls.
+- Collapsible appearance controls with a live Sinhala/English subtitle preview.
+- Matching player-side upload button and improved keyboard focus indicators.
+
 ## What's new in v2.1.0
 
 - Load SRT and WebVTT files from the toolbar popup or the player-side **CC · Load subtitles** button.
