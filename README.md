@@ -1,250 +1,61 @@
-# 🎬 Netflix Sinhala Subtitles Extension
+# Netflix & Prime Video Subtitles
 
-A Chrome extension that allows you to add custom Sinhala subtitles to Netflix videos.
+A Chromium extension for loading local Sinhala and other Unicode subtitle files on Netflix and Amazon Prime Video. Not affiliated with either streaming service.
 
-## 📋 Features
+## What's new in v2.1.0
 
-- ✅ Load custom Sinhala subtitle files (.srt or .vtt format)
-- ✅ Automatic subtitle synchronization with video playback
-- ✅ Beautiful subtitle overlay with customizable styling
-- ✅ **Fullscreen mode support** - Subtitles visible in fullscreen!
-- ✅ Easy-to-use interface with one-click subtitle loading
-- ✅ Support for both SRT and WebVTT subtitle formats
-- ✅ Works on all Netflix content
+- Load SRT and WebVTT files from the toolbar popup or the player-side **CC · Load subtitles** button.
+- Shift timing in either direction by 0.5 seconds; positive values display subtitles later.
+- Hide, show or remove custom subtitles without reloading the page.
+- Adjust font size, vertical position, colour and background opacity. Appearance preferences stay on the device.
+- Improved video re-detection, seeking, overlapping cues, WebVTT short timestamps and Unicode support (UTF-8 or BOM-marked UTF-16).
+- Subtitle files are parsed locally; no external services, telemetry or account access.
 
-## 🚀 Installation
+## Install / update
 
-### Method 1: Load Unpacked Extension (For Development/Testing)
+1. Clone or download this repository and extract the ZIP if needed.
+2. In Chrome or another Chromium browser, open `chrome://extensions/`.
+3. Enable **Developer mode**, click **Load unpacked**, and select the `extension/` folder.
+4. For an existing unpacked installation, replace the files in its folder and click **Reload** on the extension card.
+5. Refresh any open Netflix or Prime Video tabs.
 
-1. **Download or Clone** this repository to your computer
+## Use
 
-2. **Open Chrome Extensions Page**
-   - Open Google Chrome
-   - Navigate to `chrome://extensions/`
-   - Or click the three dots menu → More Tools → Extensions
+1. Start a movie or episode on Netflix or Prime Video.
+2. Click the extension icon or the CC button on the player and select a matching `.srt` or `.vtt` file (up to 5 MB). Use subtitles you have permission to use.
+3. If the timing is off, use the popup's **−0.5s** / **+0.5s** controls.
+4. Adjust the appearance if needed. Disable the streaming site's built-in captions manually if you do not want both sets of subtitles visible.
 
-3. **Enable Developer Mode**
-   - Toggle the "Developer mode" switch in the top-right corner
+Subtitles are retained only in the current page session; a pathname change clears the file to avoid showing the previous episode's subtitles. If a player changes episodes without changing the pathname, remove the old file manually.
 
-4. **Load the Extension**
-   - Click "Load unpacked" button
-   - Select the `extension` folder (where `manifest.json` is located)
+## Compatibility and limitations
 
-5. **Verify Installation**
-   - You should see "Netflix Sinhala Subtitles" extension card
-   - Make sure it's enabled (toggle switch is ON)
+- Designed for Chrome, Edge and Brave with Manifest V3; live streaming playback and browser variants need manual verification.
+- Supports ordinary in-page players and fullscreen containers that hold the video. Native video-element fullscreen and picture-in-picture cannot render a separate HTML overlay.
+- Players that render solely inside inaccessible frames or closed shadow DOM are not supported. Streaming sites may change their player implementation.
+- Styling within subtitle markup is flattened to plain text. Legacy encodings without Unicode BOM are not supported; convert to UTF-8 first.
+- No DRM changes, streaming media access, account access or remote subtitle downloads.
 
-### Method 2: Install Icons (Optional but Recommended)
+## Tests
 
-The extension needs icon files. You can create simple icons or use the placeholder icons included.
+Requires Node.js 18+:
 
-## 📖 How to Use
-
-### Step 1: Get Sinhala Subtitle Files
-
-Download Sinhala subtitle files for your movie/show from:
-- [OpenSubtitles.org](https://www.opensubtitles.org/)
-- [Subscene.com](https://subscene.com/)
-- Other subtitle websites
-
-**Supported formats:**
-- `.srt` (SubRip) - Most common
-- `.vtt` (WebVTT)
-
-**Important:** Make sure the subtitle file matches your Netflix video (same version/release).
-
-### Step 2: Open Netflix
-
-1. Go to [Netflix.com](https://www.netflix.com/)
-2. Sign in to your account
-3. Start playing any movie or TV show
-
-### Step 3: Load Subtitles
-
-1. Look for the red button **"📝 Load Sinhala Subtitles"** in the top-right corner
-2. Click the button
-3. Select your Sinhala subtitle file (.srt or .vtt)
-4. The subtitles will load automatically
-
-### Step 4: Enjoy!
-
-The Sinhala subtitles will now appear on the video, synchronized with the audio.
-
-## ⚙️ Features & Settings
-
-### Subtitle Display
-- **Position:** Bottom center of the screen (above Netflix controls)
-- **Background:** Semi-transparent black for better readability
-- **Font:** Bold white text with shadow for clarity
-- **Size:** Large and easy to read
-
-### Automatic Features
-- ✅ Auto-sync with video playback
-- ✅ Auto-hide when not needed
-- ✅ Seek-friendly (subtitles update when you skip forward/backward)
-
-## 🛠️ Troubleshooting
-
-### Subtitles Not Appearing?
-
-1. **Refresh the page** - Press F5 or reload the Netflix page
-2. **Check the file format** - Make sure you're using .srt or .vtt files
-3. **Verify video is playing** - The extension only works during video playback
-4. **Check browser console** - Press F12 and look for error messages
-
-### Subtitles Out of Sync?
-
-This usually means the subtitle file doesn't match the Netflix video version. Try:
-1. Finding a different subtitle file
-2. Using subtitle editing software to adjust timing
-3. Tools like [Subtitle Edit](https://www.nikse.dk/subtitleedit/) can help sync subtitles
-
-### Button Not Visible?
-
-1. Make sure you're on a Netflix video page (not the browse page)
-2. Wait a few seconds for the page to fully load
-3. Check if the extension is enabled in `chrome://extensions/`
-
-### Extension Not Working?
-
-1. **Reinstall the extension:**
-   - Go to `chrome://extensions/`
-   - Remove the extension
-   - Load it again using "Load unpacked"
-
-2. **Check Chrome version:**
-   - This extension requires Chrome 88 or later
-   - Update Chrome if needed
-
-3. **Disable conflicting extensions:**
-   - Other subtitle or Netflix extensions might conflict
-   - Try disabling them temporarily
-
-## 📁 File Structure
-
-```
-netflix-sinhala-subtitles/
-├── extension/              # Chrome extension files
-│   ├── manifest.json      # Extension configuration
-│   ├── content.js         # Main extension logic
-│   ├── styles.css         # Subtitle styling
-│   ├── popup.html         # Extension popup UI
-│   ├── popup.js           # Popup functionality
-│   ├── subtitle-parser.js # Subtitle parsing logic
-│   ├── icon16.png         # Extension icon (16x16)
-│   ├── icon48.png         # Extension icon (48x48)
-│   └── icon128.png        # Extension icon (128x128)
-├── create-icons.html       # Utility to generate icons
-├── package-extension.bat   # Script to package extension as zip
-├── sample-subtitle.srt     # Sample subtitle file for testing
-├── README.md              # This file
-└── Documentation files    # Installation guides, troubleshooting, etc.
+```sh
+node --test tests/*.test.js
 ```
 
-## 🔧 Technical Details
+Optional browser smoke fixture (requires a working Chromium executable on PATH):
 
-### How It Works
-
-1. **Content Script Injection:** The extension injects code into Netflix pages
-2. **Video Detection:** Automatically finds the Netflix video player
-3. **Subtitle Parsing:** Parses .srt or .vtt files into timed segments
-4. **Time Synchronization:** Listens to video time updates and shows matching subtitles
-5. **Overlay Rendering:** Displays subtitles in a custom overlay above the video
-
-### Supported Subtitle Formats
-
-**SRT (SubRip):**
-```
-1
-00:00:10,500 --> 00:00:13,000
-First subtitle line
-
-2
-00:00:14,000 --> 00:00:16,500
-Second subtitle line
+```sh
+node tests/browser-smoke.cjs
 ```
 
-**VTT (WebVTT):**
-```
-WEBVTT
+Unit tests use synthetic cues and a mocked video/DOM, not Netflix or Prime Video accounts. The optional browser fixture uses a synthetic video element.
 
-00:00:10.500 --> 00:00:13.000
-First subtitle line
+## Privacy
 
-00:00:14.000 --> 00:00:16.500
-Second subtitle line
-```
+Only appearance settings are written to browser local storage. Subtitle contents and the timing offset remain in memory. Content scripts run on supported Netflix, Prime Video and regional Amazon domains; the extension does not upload subtitle files or collect viewing data.
 
-## 🌐 Browser Compatibility
+## License
 
-- ✅ Google Chrome (v88+)
-- ✅ Microsoft Edge (Chromium-based)
-- ✅ Brave Browser
-- ✅ Other Chromium-based browsers
-
-**Note:** Firefox requires a different extension format (WebExtensions) and would need modifications.
-
-## 🔒 Privacy & Permissions
-
-### Required Permissions
-
-- **storage:** Save extension settings
-- **activeTab:** Access the current Netflix tab
-- **host_permissions (netflix.com):** Inject subtitle functionality into Netflix
-
-### Privacy Commitment
-
-- ❌ No data collection
-- ❌ No tracking
-- ❌ No external server communication
-- ✅ All processing happens locally in your browser
-- ✅ Subtitle files never leave your computer
-
-## 🐛 Known Issues
-
-1. **Initial Load:** May take a few seconds to detect video on page load
-2. **Page Navigation:** Subtitles reset when navigating to a new episode
-3. **Picture-in-Picture:** Subtitles may not appear in PiP mode
-
-### ✅ Recently Fixed
-
-- **Fullscreen Mode (v1.0.1):** Subtitles now appear correctly in fullscreen mode! The extension automatically detects fullscreen changes and repositions subtitles accordingly.
-
-## 🛣️ Future Improvements
-
-- [ ] Subtitle position adjustment
-- [ ] Font size customization
-- [ ] Color and style options
-- [ ] Subtitle timing adjustment (+/- seconds)
-- [ ] Save subtitle preferences for specific shows
-- [ ] Support for dual subtitles
-- [ ] Subtitle search integration
-
-## 💡 Tips
-
-1. **Quality Subtitles:** Use reputable subtitle sites for accurate translations
-2. **File Naming:** Keep subtitle files organized with movie/show names
-3. **Backup:** Save your favorite subtitle files for rewatching
-4. **Timing:** If subtitles are slightly off, some subtitle editors can shift timing
-
-## 📞 Support
-
-If you encounter issues:
-1. Check the Troubleshooting section above
-2. Open Chrome DevTools (F12) and check the Console tab for errors
-3. Try disabling other extensions that might conflict
-
-## 📜 License
-
-This extension is provided as-is for personal use. Feel free to modify and improve it!
-
-## 🙏 Credits
-
-Created for the Sinhala-speaking community to enjoy Netflix content with native language subtitles.
-
-**Note:** This extension is not affiliated with or endorsed by Netflix. It's a third-party tool created to enhance the viewing experience.
-
----
-
-**Enjoy your Netflix movies with Sinhala subtitles! 🎉**
-
+MIT — see [LICENSE](LICENSE).

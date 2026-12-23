@@ -1,194 +1,83 @@
-// Subtitle Parser Module
-// This file provides utility functions for parsing subtitle files
-
+// Shared, dependency-free SRT / WebVTT parser.
 class SubtitleParser {
-  /**
-   * Parse SRT subtitle format
-   * @param {string} text - The SRT file content
-   * @returns {Array} Array of subtitle objects
-   */
-  static parseSRT(text) {
-    const subtitles = [];
-    const blocks = text.trim().split(/\n\s*\n/);
+  static timestamp(value) {
+    const match = /^(?:(\d+):)?(\d{2}):(\d{2})[,.](\d{3})$/.exec(value);
+    if (!match || +match[2] > 59 || +match[3] > 59) return NaN;
+    return this.timeToSeconds(+(match[1] || 0), +match[2], +match[3], +match[4]);
+  }
 
-    blocks.forEach(block => {
-      const lines = block.trim().split('\n');
-      if (lines.length >= 3) {
-        const timeMatch = lines[1].match(
-          /(\d{2}):(\d{2}):(\d{2}),(\d{3})\s*-->\s*(\d{2}):(\d{2}):(\d{2}),(\d{3})/
-        );
-        
-        if (timeMatch) {
-          const startTime = this.timeToSeconds(
-            parseInt(timeMatch[1]),
-            parseInt(timeMatch[2]),
-            parseInt(timeMatch[3]),
-            parseInt(timeMatch[4])
-          );
-          const endTime = this.timeToSeconds(
-            parseInt(timeMatch[5]),
-            parseInt(timeMatch[6]),
-            parseInt(timeMatch[7]),
-            parseInt(timeMatch[8])
-          );
-
-          const text = lines.slice(2).join('\n').replace(/<[^>]*>/g, '');
-          
-          subtitles.push({
-            start: startTime,
-            end: endTime,
-            text: text
-          });
-        }
+  static parse(text, format) {
+    const clean = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').trim();
+    const cues = [];
+    for (const block of clean.split(/\n[ \t]*\n+/)) {
+      const lines = block.split('\n');
+      if (format === 'vtt' && /^(WEBVTT|NOTE|STYLE|REGION)(?:\s|$)/.test(lines[0])) continue;
+      const index = lines[0].includes('-->') ? 0 : 1;
+      const match = /^\s*(\S+)\s+-->\s+(\S+)(?:\s+.*)?$/.exec(lines[index] || '');
+      if (!match) continue;
+      const start = this.timestamp(match[1]);
+      const end = this.timestamp(match[2]);
+      const payload = lines.slice(index + 1).join('\n')
+        .replace(/<br\s*\/?\s*>/gi, '\n')
+        .replace(/<[^>]*>/g, '').trim()
+        .replace(/&(amp|lt|gt|nbsp|quot|apos);/g, (_, name) =>
+          ({ amp: '&', lt: '<', gt: '>', nbsp: '\u00a0', quot: '"', apos: "'" })[name]);
+      if (Number.isFinite(start) && Number.isFinite(end) && end > start && payload) {
+        cues.push({ start, end, text: payload });
       }
-    });
-
-    return subtitles;
-  }
-
-  /**
-   * Parse VTT subtitle format
-   * @param {string} text - The VTT file content
-   * @returns {Array} Array of subtitle objects
-   */
-  static parseVTT(text) {
-    const subtitles = [];
-    const lines = text.split('\n');
-    let i = 0;
-
-    // Skip WEBVTT header
-    while (i < lines.length && !lines[i].includes('-->')) {
-      i++;
     }
-
-    while (i < lines.length) {
-      const line = lines[i].trim();
-      
-      if (line.includes('-->')) {
-        const timeMatch = line.match(
-          /(\d{2}):(\d{2}):(\d{2})\.(\d{3})\s*-->\s*(\d{2}):(\d{2}):(\d{2})\.(\d{3})/
-        );
-        
-        if (timeMatch) {
-          const startTime = this.timeToSeconds(
-            parseInt(timeMatch[1]),
-            parseInt(timeMatch[2]),
-            parseInt(timeMatch[3]),
-            parseInt(timeMatch[4])
-          );
-          const endTime = this.timeToSeconds(
-            parseInt(timeMatch[5]),
-            parseInt(timeMatch[6]),
-            parseInt(timeMatch[7]),
-            parseInt(timeMatch[8])
-          );
-
-          i++;
-          let text = '';
-          while (i < lines.length && lines[i].trim() !== '') {
-            text += (text ? '\n' : '') + lines[i].trim();
-            i++;
-          }
-
-          // Remove VTT formatting tags
-          text = text.replace(/<[^>]*>/g, '');
-
-          subtitles.push({
-            start: startTime,
-            end: endTime,
-            text: text
-          });
-        }
-      }
-      i++;
-    }
-
-    return subtitles;
+    return cues.sort((a, b) => a.start - b.start);
   }
 
-  /**
-   * Convert time components to seconds
-   * @param {number} hours
-   * @param {number} minutes
-   * @param {number} seconds
-   * @param {number} milliseconds
-   * @returns {number} Total time in seconds
-   */
-  static timeToSeconds(hours, minutes, seconds, milliseconds) {
-    return hours * 3600 + minutes * 60 + seconds + milliseconds / 1000;
-  }
-
-  /**
-   * Convert seconds to time string
-   * @param {number} seconds
-   * @param {string} format - 'srt' or 'vtt'
-   * @returns {string} Formatted time string
-   */
+  static parseSRT(text) { return this.parse(text, 'srt'); }
+  static parseVTT(text) { return this.parse(text, 'vtt'); }
+  static timeToSeconds(h, m, s, ms) { return h * 3600 + m * 60 + s + ms / 1000; }
   static secondsToTime(seconds, format = 'srt') {
-    const hours = Math.floor(seconds / 3600);
-    const minutes = Math.floor((seconds % 3600) / 60);
-    const secs = Math.floor(seconds % 60);
-    const milliseconds = Math.floor((seconds % 1) * 1000);
+    const total = Math.max(0, Math.round(seconds * 1000));
+    const pad = (n, size = 2) => String(n).padStart(size, '0');
+    return [pad(Math.floor(total / 3600000)), pad(Math.floor(total / 60000) % 60),
+      pad(Math.floor(total / 1000) % 60)].join(':') +
+      (format === 'vtt' ? '.' : ',') + pad(total % 1000, 3);
+  }
 
-    const pad = (num, size) => String(num).padStart(size, '0');
+  // Prefix maximum end times allow fast lookup, including overlapping cues.
+  static createIndex(cues) {
+    let max = -Infinity;
+    const ends = cues.map(cue => (max = Math.max(max, cue.end)));
+    return { cues, ends };
+  }
 
-    if (format === 'vtt') {
-      return `${pad(hours, 2)}:${pad(minutes, 2)}:${pad(secs, 2)}.${pad(milliseconds, 3)}`;
-    } else {
-      return `${pad(hours, 2)}:${pad(minutes, 2)}:${pad(secs, 2)},${pad(milliseconds, 3)}`;
+  static activeAt({ cues, ends }, time) {
+    let low = 0, high = cues.length;
+    while (low < high) {
+      const mid = (low + high) >>> 1;
+      if (cues[mid].start <= time) low = mid + 1;
+      else high = mid;
     }
+    const active = [];
+    for (let i = low - 1; i >= 0 && ends[i] > time; i--) {
+      if (cues[i].end > time) active.push(cues[i]);
+    }
+    return active.reverse();
   }
 
-  /**
-   * Find subtitle at specific time
-   * @param {Array} subtitles
-   * @param {number} currentTime
-   * @returns {Object|null} Subtitle object or null
-   */
-  static findSubtitleAtTime(subtitles, currentTime) {
-    return subtitles.find(sub => 
-      currentTime >= sub.start && currentTime <= sub.end
-    ) || null;
+  static findSubtitleAtTime(cues, time) {
+    return cues.find(cue => cue.start <= time && time < cue.end) || null;
   }
 
-  /**
-   * Validate subtitle file content
-   * @param {string} text
-   * @returns {Object} Validation result
-   */
   static validate(text) {
-    const result = {
-      valid: false,
-      format: null,
-      error: null
-    };
+    if (!text || !text.trim()) return { valid: false, format: null, error: 'Empty file' };
+    const format = /^\uFEFF?WEBVTT(?:\s|$)/.test(text.trim()) ? 'vtt' : 'srt';
+    return this.parse(text, format).length
+      ? { valid: true, format, error: null }
+      : { valid: false, format: null, error: 'No valid subtitle cues' };
+  }
 
-    if (!text || text.trim().length === 0) {
-      result.error = 'Empty file';
-      return result;
-    }
-
-    // Check for SRT format
-    if (text.match(/\d{2}:\d{2}:\d{2},\d{3}\s*-->\s*\d{2}:\d{2}:\d{2},\d{3}/)) {
-      result.valid = true;
-      result.format = 'srt';
-      return result;
-    }
-
-    // Check for VTT format
-    if (text.includes('WEBVTT') || text.match(/\d{2}:\d{2}:\d{2}\.\d{3}\s*-->\s*\d{2}:\d{2}:\d{2}\.\d{3}/)) {
-      result.valid = true;
-      result.format = 'vtt';
-      return result;
-    }
-
-    result.error = 'Unknown format';
-    return result;
+  static decode(buffer) {
+    const bytes = new Uint8Array(buffer);
+    if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder('utf-16le').decode(bytes);
+    if (bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder('utf-16be').decode(bytes);
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
   }
 }
-
-// Export for use in other modules
-if (typeof module !== 'undefined' && module.exports) {
-  module.exports = SubtitleParser;
-}
-
+if (typeof module !== 'undefined' && module.exports) module.exports = SubtitleParser;

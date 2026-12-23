@@ -1,72 +1,79 @@
-// Popup script for Netflix & Prime Video Subtitles Extension
-
-document.addEventListener('DOMContentLoaded', () => {
-  // Open Netflix button
-  document.getElementById('open-netflix').addEventListener('click', () => {
-    chrome.tabs.create({ url: 'https://www.netflix.com' });
+const $ = id => document.getElementById(id);
+const defaults = { size: 28, bottom: 12, color: '#ffffff', background: 80 };
+let settings = { ...defaults }, tabId, state = {}, busy = false;
+const controls = ['load', 'toggle', 'clear', 'earlier', 'later', 'reset-delay'];
+function error(message = '') { $('error').textContent = message; }
+function paint(s) {
+  state = s;
+  $('status').textContent = s.subtitlesLoaded ? s.filename : s.videoFound ? 'Player detected' : 'Waiting for video';
+  $('detail').textContent = s.nativeFullscreen ? 'Native video fullscreen cannot display overlays.' :
+    s.subtitlesLoaded ? s.count + ' cues · ' + (s.active ? 'Visible' : 'Hidden') : 'Start playback and choose a subtitle file.';
+  $('delay').textContent = (s.delay > 0 ? '+' : '') + (s.delay || 0).toFixed(2) + 's';
+  $('toggle').textContent = s.active ? 'Hide' : 'Show';
+  for (const id of controls) $(id).disabled = busy || (id !== 'load' && !s.subtitlesLoaded);
+}
+async function send(action, extra = {}) {
+  if (tabId === undefined) throw new Error('Open a supported streaming page first.');
+  const response = await chrome.tabs.sendMessage(tabId, { action, ...extra });
+  if (!response) throw new Error('Refresh the streaming page and try again.');
+  paint(response);
+  if (response.error) throw new Error(response.error);
+  return response;
+}
+async function run(action, extra) {
+  if (busy) return;
+  busy = true;
+  error();
+  try { await send(action, extra); }
+  catch (e) { error(e.message); }
+  finally { busy = false; if (state.videoFound !== undefined) paint(state); }
+}
+function styleUI() {
+  for (const key of ['size', 'bottom', 'background', 'color']) $(key).value = settings[key];
+  $('size-value').textContent = settings.size + 'px';
+  $('bottom-value').textContent = settings.bottom + '%';
+  $('background-value').textContent = settings.background + '%';
+}
+async function saveStyle() {
+  styleUI();
+  try { await chrome.storage.local.set({ subtitleSettings: { ...settings } }); }
+  catch (e) { error(e.message); }
+}
+for (const key of ['size', 'bottom', 'background', 'color']) {
+  $(key).addEventListener('input', () => {
+    settings[key] = key === 'color' ? $(key).value : Number($(key).value);
+    styleUI();
   });
-
-  // Open Prime Video button (if it exists)
-  const primeButton = document.getElementById('open-prime');
-  if (primeButton) {
-    primeButton.addEventListener('click', () => {
-      chrome.tabs.create({ url: 'https://www.primevideo.com' });
-    });
-  }
-
-  // Help button
-  document.getElementById('help').addEventListener('click', () => {
-    alert(`Netflix & Prime Video Subtitles - Help
-
-How to get subtitles:
-1. Find subtitle files (.srt or .vtt) for your movie/show
-2. Popular sites: opensubtitles.org, subscene.com
-3. Make sure the subtitle file matches your video
-
-Supported formats:
-- .srt (SubRip)
-- .vtt (WebVTT)
-
-Supported platforms:
-- Netflix
-- Amazon Prime Video
-
-Tips:
-- Subtitle timing should match the video
-- If subtitles are out of sync, you may need to adjust the subtitle file
-- Works in both normal and fullscreen mode
-
-Troubleshooting:
-- Refresh the page if subtitles don't appear
-- Make sure you're on a video playback page
-- Check browser console for any errors`);
-  });
-
-  // Check subtitle status (if on Netflix or Prime Video page)
-  chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-    if (tabs[0] && tabs[0].url && 
-        (tabs[0].url.includes('netflix.com') || 
-         tabs[0].url.includes('primevideo.com') || 
-         tabs[0].url.includes('amazon.'))) {
-      chrome.tabs.sendMessage(tabs[0].id, { action: 'getStatus' }, (response) => {
-        // Check for errors (content script might not be loaded yet)
-        if (chrome.runtime.lastError) {
-          // Silently ignore - page might still be loading
-          console.log('Content script not ready:', chrome.runtime.lastError.message);
-          document.getElementById('subtitles-status').innerHTML = 
-            '<span class="status-indicator status-inactive"></span>Loading...';
-          return;
-        }
-        
-        if (response && response.subtitlesLoaded) {
-          document.getElementById('subtitles-status').innerHTML = 
-            '<span class="status-indicator status-active"></span>Loaded';
-        } else {
-          document.getElementById('subtitles-status').innerHTML = 
-            '<span class="status-indicator status-inactive"></span>None';
-        }
-      });
-    }
-  });
+  $(key).addEventListener('change', saveStyle);
+}
+$('reset-style').addEventListener('click', () => { settings = { ...defaults }; saveStyle(); });
+$('load').addEventListener('click', () => $('file').click());
+$('file').addEventListener('change', async () => {
+  const file = $('file').files[0];
+  if (!file) return;
+  $('file').value = '';
+  try {
+    if (file.size > 5 * 1024 * 1024) throw new Error('File exceeds 5 MB.');
+    await run('loadSubtitles', { content: SubtitleParser.decode(await file.arrayBuffer()), filename: file.name });
+  } catch (e) { error(e.message); }
 });
-
+$('toggle').addEventListener('click', () => run('toggleSubtitles'));
+$('clear').addEventListener('click', () => run('clearSubtitles'));
+$('earlier').addEventListener('click', () => run('setDelay', { delay: (state.delay || 0) - 0.5 }));
+$('later').addEventListener('click', () => run('setDelay', { delay: (state.delay || 0) + 0.5 }));
+$('reset-delay').addEventListener('click', () => run('setDelay', { delay: 0 }));
+$('netflix').addEventListener('click', () => chrome.tabs.create({ url: 'https://www.netflix.com/' }));
+$('prime').addEventListener('click', () => chrome.tabs.create({ url: 'https://www.primevideo.com/' }));
+(async () => {
+  try {
+    const result = await chrome.storage.local.get('subtitleSettings');
+    settings = { ...defaults, ...result.subtitleSettings };
+    styleUI();
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    tabId = tab?.id;
+    await send('getStatus');
+  } catch {
+    $('status').textContent = 'No connected streaming page';
+    $('detail').textContent = 'Open Netflix or Prime Video. If already open, refresh the tab after installing.';
+  }
+})();
