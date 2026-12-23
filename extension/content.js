@@ -1,424 +1,179 @@
-// Netflix & Prime Video Subtitles Extension - Content Script
-
-class StreamingSubtitleManager {
-  constructor() {
-    this.subtitles = [];
-    this.currentSubtitle = null;
-    this.video = null;
-    this.subtitleContainer = null;
-    this.isActive = false;
-    this.updateInterval = null;
-    this.platform = this.detectPlatform();
-    this.init();
-  }
-
-  detectPlatform() {
-    const hostname = window.location.hostname;
-    if (hostname.includes('netflix.com')) {
-      return 'netflix';
-    } else if (hostname.includes('primevideo.com') || hostname.includes('amazon.')) {
-      return 'prime';
-    }
-    return 'unknown';
-  }
-
-  getPlatformConfig() {
-    const configs = {
-      netflix: {
-        name: 'Netflix',
-        color: '#e50914',
-        buttonText: '📝 Load Subtitles'
-      },
-      prime: {
-        name: 'Prime Video',
-        color: '#00a8e1',
-        buttonText: '📝 Load Subtitles'
-      }
-    };
-    return configs[this.platform] || configs.netflix;
-  }
-
-  init() {
-    const config = this.getPlatformConfig();
-    console.log(`${config.name} Subtitles: Initializing...`);
-    this.waitForVideo();
-    this.createSubtitleUI();
-    this.listenForMessages();
-  }
-
-  waitForVideo() {
-    const config = this.getPlatformConfig();
-    const checkVideo = setInterval(() => {
-      this.video = document.querySelector('video');
-      if (this.video) {
-        console.log(`${config.name} Subtitles: Video element found`);
-        clearInterval(checkVideo);
-        this.setupVideoListeners();
-      }
-    }, 1000);
-  }
-
-  setupVideoListeners() {
-    if (!this.video) return;
-
-    this.video.addEventListener('timeupdate', () => {
-      if (this.isActive && this.subtitles.length > 0) {
-        this.updateSubtitle();
-      }
-    });
-
-    this.video.addEventListener('seeked', () => {
-      if (this.isActive) {
-        this.updateSubtitle();
-      }
-    });
-
-    // Listen for fullscreen changes
-    document.addEventListener('fullscreenchange', () => this.handleFullscreenChange());
-    document.addEventListener('webkitfullscreenchange', () => this.handleFullscreenChange());
-    document.addEventListener('mozfullscreenchange', () => this.handleFullscreenChange());
-    document.addEventListener('MSFullscreenChange', () => this.handleFullscreenChange());
-  }
-
-  handleFullscreenChange() {
-    const config = this.getPlatformConfig();
-    const isFullscreen = !!(
-      document.fullscreenElement ||
-      document.webkitFullscreenElement ||
-      document.mozFullScreenElement ||
-      document.msFullscreenElement
-    );
-
-    console.log(`${config.name} Subtitles: Fullscreen change detected, isFullscreen:`, isFullscreen);
-
-    if (isFullscreen) {
-      // Move subtitle container to fullscreen element
-      const fullscreenElement = 
-        document.fullscreenElement ||
-        document.webkitFullscreenElement ||
-        document.mozFullScreenElement ||
-        document.msFullscreenElement;
-
-      console.log('Fullscreen element:', fullscreenElement);
-
-      if (fullscreenElement && this.subtitleContainer) {
-        // Move to fullscreen container if not already there
-        if (!fullscreenElement.contains(this.subtitleContainer)) {
-          console.log('Moving subtitles to fullscreen container');
-          fullscreenElement.appendChild(this.subtitleContainer);
-        }
-
-        // Apply fullscreen-specific styles
-        this.subtitleContainer.style.position = 'absolute';
-        this.subtitleContainer.style.bottom = '80px';
-        this.subtitleContainer.style.left = '50%';
-        this.subtitleContainer.style.transform = 'translateX(-50%)';
-        this.subtitleContainer.style.zIndex = '2147483647';
-        this.subtitleContainer.style.width = '80%';
-        this.subtitleContainer.style.maxWidth = '1000px';
-        this.subtitleContainer.style.pointerEvents = 'none';
-        this.subtitleContainer.style.textAlign = 'center';
-        
-        console.log('Fullscreen styles applied, z-index:', this.subtitleContainer.style.zIndex);
-        
-        // Also ensure the subtitle text element has proper styling
-        const subtitleText = document.getElementById('custom-subtitle');
-        if (subtitleText) {
-          subtitleText.style.zIndex = '2147483647';
-          subtitleText.style.position = 'relative';
-          console.log('Subtitle text element styled for fullscreen');
-        }
-        
-        // Show a brief notification
-        this.showNotification('Subtitles active in fullscreen mode ✅');
-      }
-    } else {
-      // Return to normal mode
-      console.log('Exiting fullscreen, returning to normal mode');
-      
-      if (this.subtitleContainer && !document.body.contains(this.subtitleContainer)) {
-        document.body.appendChild(this.subtitleContainer);
-      }
-
-      if (this.subtitleContainer) {
-        this.subtitleContainer.style.position = 'fixed';
-        this.subtitleContainer.style.bottom = '80px';
-        this.subtitleContainer.style.left = '50%';
-        this.subtitleContainer.style.transform = 'translateX(-50%)';
-        this.subtitleContainer.style.zIndex = '2147483647';
-        this.subtitleContainer.style.width = '80%';
-        this.subtitleContainer.style.maxWidth = '1000px';
-        this.subtitleContainer.style.pointerEvents = 'none';
-        this.subtitleContainer.style.textAlign = 'center';
-      }
-    }
-  }
-
-  createSubtitleUI() {
-    // Create subtitle container overlay
-    this.subtitleContainer = document.createElement('div');
-    this.subtitleContainer.id = 'custom-subtitle-container';
-    this.subtitleContainer.style.cssText = `
-      position: fixed;
-      bottom: 80px;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 2147483647;
-      pointer-events: none;
-      text-align: center;
-      width: 80%;
-      max-width: 1000px;
-    `;
-
-    const subtitle = document.createElement('div');
-    subtitle.id = 'custom-subtitle';
-    subtitle.style.cssText = `
-      background-color: rgba(0, 0, 0, 0.8);
-      color: white;
-      font-size: 28px;
-      font-weight: bold;
-      padding: 10px 20px;
-      border-radius: 5px;
-      display: none;
-      text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.9);
-      line-height: 1.4;
-      font-family: Arial, sans-serif;
-      position: relative;
-      z-index: 2147483647;
-    `;
-
-    this.subtitleContainer.appendChild(subtitle);
-    document.body.appendChild(this.subtitleContainer);
-
-    // Create control button
-    this.createControlButton();
-  }
-
-  createControlButton() {
-    const config = this.getPlatformConfig();
-    const button = document.createElement('div');
-    button.id = 'subtitle-upload-button';
-    button.innerHTML = `
-      <button style="
-        position: fixed;
-        top: 20px;
-        right: 20px;
-        z-index: 10000;
-        background-color: ${config.color};
-        color: white;
-        border: none;
-        padding: 10px 20px;
-        border-radius: 5px;
-        cursor: pointer;
-        font-weight: bold;
-        font-size: 14px;
-        box-shadow: 0 2px 8px rgba(0,0,0,0.3);
-      ">
-        ${config.buttonText}
-      </button>
-      <input type="file" id="subtitle-file-input" accept=".srt,.vtt" style="display: none;">
-    `;
-
-    document.body.appendChild(button);
-
-    const fileInput = document.getElementById('subtitle-file-input');
-    const uploadButton = button.querySelector('button');
-
-    uploadButton.addEventListener('click', () => {
-      fileInput.click();
-    });
-
-    fileInput.addEventListener('change', (e) => {
-      const file = e.target.files[0];
-      if (file) {
-        this.loadSubtitleFile(file);
-      }
-    });
-  }
-
-  async loadSubtitleFile(file) {
+// Local subtitle overlay; does not modify streaming player internals.
+(() => {
+  if (globalThis.__localSubtitleManager) return;
+  globalThis.__localSubtitleManager = true;
+  const defaults = { size: 28, bottom: 12, color: '#ffffff', background: 80 };
+  const settings = { ...defaults };
+  let video = null, filename = '', active = false, delay = 0;
+  let index = SubtitleParser.createIndex([]);
+  let path = location.pathname, loadGeneration = 0;
+  let lastText = '';
+  const events = ['timeupdate', 'seeking', 'seeked', 'play', 'pause', 'loadedmetadata', 'emptied', 'ended'];
+  const overlay = document.createElement('div');
+  overlay.id = 'custom-subtitle-container';
+  overlay.hidden = true;
+  const caption = document.createElement('div');
+  caption.id = 'custom-subtitle';
+  overlay.append(caption);
+  const button = document.createElement('button');
+  button.id = 'subtitle-upload-button';
+  button.type = 'button';
+  button.textContent = 'CC · Load subtitles';
+  button.hidden = true;
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = '.srt,.vtt';
+  input.hidden = true;
+  button.addEventListener('click', () => input.click());
+  input.addEventListener('change', async () => {
+    const file = input.files[0];
+    input.value = '';
+    if (!file) return;
+    const generation = ++loadGeneration;
     try {
-      const text = await file.text();
-      const fileExtension = file.name.split('.').pop().toLowerCase();
-      
-      if (fileExtension === 'srt') {
-        this.subtitles = this.parseSRT(text);
-      } else if (fileExtension === 'vtt') {
-        this.subtitles = this.parseVTT(text);
-      }
-
-      if (this.subtitles.length > 0) {
-        this.isActive = true;
-        this.showNotification('Subtitles loaded successfully! ✅');
-        console.log(`Loaded ${this.subtitles.length} subtitle entries`);
-      } else {
-        this.showNotification('Failed to parse subtitle file ❌');
-      }
+      if (file.size > 5 * 1024 * 1024) throw new Error('File exceeds 5 MB');
+      const content = SubtitleParser.decode(await file.arrayBuffer());
+      if (generation !== loadGeneration || path !== location.pathname) return;
+      load(content, file.name);
+      notify('Subtitles loaded');
     } catch (error) {
-      console.error('Error loading subtitle file:', error);
-      this.showNotification('Error loading subtitle file ❌');
+      if (generation === loadGeneration) notify(error.message || 'Invalid subtitle file');
     }
-  }
-
-  parseSRT(text) {
-    const subtitles = [];
-    const blocks = text.trim().split(/\n\s*\n/);
-
-    blocks.forEach(block => {
-      const lines = block.trim().split('\n');
-      if (lines.length >= 3) {
-        const timeMatch = lines[1].match(/(\d{2}):(\d{2}):(\d{2}),(\d{3})\s*-->\s*(\d{2}):(\d{2}):(\d{2}),(\d{3})/);
-        
-        if (timeMatch) {
-          const startTime = this.timeToSeconds(
-            parseInt(timeMatch[1]),
-            parseInt(timeMatch[2]),
-            parseInt(timeMatch[3]),
-            parseInt(timeMatch[4])
-          );
-          const endTime = this.timeToSeconds(
-            parseInt(timeMatch[5]),
-            parseInt(timeMatch[6]),
-            parseInt(timeMatch[7]),
-            parseInt(timeMatch[8])
-          );
-
-          // Remove HTML tags from subtitle text
-          const text = lines.slice(2).join('\n').replace(/<[^>]*>/g, '');
-          
-          subtitles.push({
-            start: startTime,
-            end: endTime,
-            text: text
-          });
-        }
-      }
-    });
-
-    return subtitles;
-  }
-
-  parseVTT(text) {
-    const subtitles = [];
-    const lines = text.split('\n');
-    let i = 0;
-
-    // Skip WEBVTT header
-    while (i < lines.length && !lines[i].includes('-->')) {
-      i++;
-    }
-
-    while (i < lines.length) {
-      const line = lines[i].trim();
-      
-      if (line.includes('-->')) {
-        const timeMatch = line.match(/(\d{2}):(\d{2}):(\d{2})\.(\d{3})\s*-->\s*(\d{2}):(\d{2}):(\d{2})\.(\d{3})/);
-        
-        if (timeMatch) {
-          const startTime = this.timeToSeconds(
-            parseInt(timeMatch[1]),
-            parseInt(timeMatch[2]),
-            parseInt(timeMatch[3]),
-            parseInt(timeMatch[4])
-          );
-          const endTime = this.timeToSeconds(
-            parseInt(timeMatch[5]),
-            parseInt(timeMatch[6]),
-            parseInt(timeMatch[7]),
-            parseInt(timeMatch[8])
-          );
-
-          i++;
-          let text = '';
-          while (i < lines.length && lines[i].trim() !== '') {
-            text += (text ? '\n' : '') + lines[i].trim();
-            i++;
-          }
-
-          // Remove HTML tags from subtitle text
-          text = text.replace(/<[^>]*>/g, '');
-
-          subtitles.push({
-            start: startTime,
-            end: endTime,
-            text: text
-          });
-        }
-      }
-      i++;
-    }
-
-    return subtitles;
-  }
-
-  timeToSeconds(hours, minutes, seconds, milliseconds) {
-    return hours * 3600 + minutes * 60 + seconds + milliseconds / 1000;
-  }
-
-  updateSubtitle() {
-    if (!this.video || !this.isActive) return;
-
-    const currentTime = this.video.currentTime;
-    const subtitleElement = document.getElementById('custom-subtitle');
-
-    // Find the current subtitle
-    const currentSub = this.subtitles.find(sub => 
-      currentTime >= sub.start && currentTime <= sub.end
-    );
-
-    if (currentSub) {
-      subtitleElement.textContent = currentSub.text;
-      subtitleElement.style.display = 'block';
-    } else {
-      subtitleElement.style.display = 'none';
-    }
-  }
-
-  showNotification(message) {
-    const notification = document.createElement('div');
-    notification.style.cssText = `
-      position: fixed;
-      top: 80px;
-      right: 20px;
-      z-index: 10001;
-      background-color: #333;
-      color: white;
-      padding: 15px 25px;
-      border-radius: 5px;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.4);
-      font-size: 14px;
-      animation: slideIn 0.3s ease-out;
-    `;
-    notification.textContent = message;
-    document.body.appendChild(notification);
-
-    setTimeout(() => {
-      notification.style.animation = 'slideOut 0.3s ease-in';
-      setTimeout(() => notification.remove(), 300);
-    }, 3000);
-  }
-
-  listenForMessages() {
-    chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
-      if (request.action === 'toggleSubtitles') {
-        this.isActive = !this.isActive;
-        sendResponse({ active: this.isActive });
-      } else if (request.action === 'getStatus') {
-        sendResponse({ 
-          active: this.isActive, 
-          subtitlesLoaded: this.subtitles.length > 0 
-        });
-      }
-    });
-  }
-}
-
-// Initialize the subtitle manager when the page loads
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', () => {
-    new StreamingSubtitleManager();
   });
-} else {
-  new StreamingSubtitleManager();
-}
 
+  function notify(text) {
+    button.textContent = text;
+    clearTimeout(notify.timer);
+    notify.timer = setTimeout(() => { button.textContent = 'CC · Load subtitles'; }, 2500);
+  }
+
+  function clear() {
+    loadGeneration++;
+    index = SubtitleParser.createIndex([]);
+    filename = '';
+    delay = 0;
+    active = false;
+    render();
+  }
+
+  function load(content, name) {
+    if (typeof content !== 'string' || content.length > 5 * 1024 * 1024) throw new Error('Invalid or oversized file');
+    const ext = String(name).split('.').pop().toLowerCase();
+    if (!['srt', 'vtt'].includes(ext)) throw new Error('Choose an SRT or VTT file');
+    const cues = SubtitleParser.parse(content, ext);
+    if (!cues.length) throw new Error('No valid subtitle cues');
+    loadGeneration++;
+    index = SubtitleParser.createIndex(cues);
+    filename = String(name).slice(0, 256);
+    delay = 0;
+    active = true;
+    render();
+  }
+
+  function findVideo() {
+    const full = document.fullscreenElement;
+    let best = null, bestScore = 0;
+    for (const element of document.querySelectorAll('video')) {
+      if (full && !full.contains(element)) continue;
+      const r = element.getBoundingClientRect();
+      if (r.width < 100 || r.height < 60 || getComputedStyle(element).visibility === 'hidden') continue;
+      const w = Math.max(0, Math.min(innerWidth, r.right) - Math.max(0, r.left));
+      const h = Math.max(0, Math.min(innerHeight, r.bottom) - Math.max(0, r.top));
+      const score = w * h * (element.paused ? 1 : 2);
+      if (score > bestScore) { best = element; bestScore = score; }
+    }
+    return best;
+  }
+
+  function attach() {
+    // Avoid showing a previous episode's subtitles after SPA navigation.
+    if (path !== location.pathname) {
+      path = location.pathname;
+      clear();
+    }
+    const next = findVideo();
+    if (next !== video) {
+      if (video) for (const event of events) video.removeEventListener(event, render);
+      video = next;
+      if (video) for (const event of events) video.addEventListener(event, render);
+    }
+    render();
+  }
+
+  function mount() {
+    const full = document.fullscreenElement;
+    // Native video fullscreen cannot render sibling DOM overlays.
+    const parent = full && full.tagName !== 'VIDEO' ? full : document.body;
+    if (!parent) return;
+    for (const node of [overlay, button, input]) if (node.parentNode !== parent) parent.append(node);
+  }
+
+  function render() {
+    mount();
+    const full = document.fullscreenElement;
+    const visible = video && video.isConnected && (!full || full.tagName !== 'VIDEO');
+    button.hidden = !visible;
+    if (!visible) { overlay.hidden = true; return; }
+    const r = video.getBoundingClientRect();
+    const left = Math.max(0, r.left), right = Math.min(innerWidth, r.right);
+    const top = Math.max(0, r.top), bottom = Math.min(innerHeight, r.bottom);
+    if (right <= left || bottom <= top) { overlay.hidden = true; button.hidden = true; return; }
+    button.style.left = Math.max(left + 8, right - button.offsetWidth - 12) + 'px';
+    button.style.top = (top + 12) + 'px';
+    overlay.style.left = (left + (right - left) / 2) + 'px';
+    overlay.style.bottom = (innerHeight - bottom + (bottom - top) * settings.bottom / 100) + 'px';
+    overlay.style.width = (right - left) * 0.9 + 'px';
+    caption.style.fontSize = Math.min(settings.size, (right - left) / 12) + 'px';
+    caption.style.color = settings.color;
+    caption.style.backgroundColor = 'rgba(0,0,0,' + settings.background / 100 + ')';
+    const text = active && !video.ended && Number.isFinite(video.currentTime)
+      ? SubtitleParser.activeAt(index, video.currentTime - delay).map(cue => cue.text).join('\n')
+      : '';
+    if (text !== lastText) { caption.textContent = text; lastText = text; }
+    overlay.hidden = !text;
+  }
+
+  function applySettings(values) {
+    for (const [key, min, max] of [['size', 16, 60], ['bottom', 2, 45], ['background', 0, 100]]) {
+      if (typeof values[key] === 'number' && Number.isFinite(values[key])) settings[key] = Math.max(min, Math.min(max, values[key]));
+    }
+    if (typeof values.color === 'string' && /^#[0-9a-f]{6}$/i.test(values.color)) settings.color = values.color;
+    render();
+  }
+
+  function status() {
+    return { active, subtitlesLoaded: index.cues.length > 0, count: index.cues.length, filename,
+      delay, videoFound: !!video, nativeFullscreen: document.fullscreenElement?.tagName === 'VIDEO', settings: { ...settings } };
+  }
+
+  chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
+    try {
+      switch (request.action) {
+        case 'getStatus': break;
+        case 'loadSubtitles': load(request.content, request.filename); break;
+        case 'toggleSubtitles': active = !active && index.cues.length > 0; render(); break;
+        case 'clearSubtitles': clear(); break;
+        case 'setDelay':
+          if (Number.isFinite(request.delay)) delay = Math.round(Math.max(-600, Math.min(600, request.delay)) * 100) / 100;
+          render(); break;
+        case 'setSettings': applySettings(request.settings || {}); break;
+        default: return;
+      }
+      sendResponse(status());
+    } catch (error) { sendResponse({ ...status(), error: error.message }); }
+  });
+
+  chrome.storage.local.get('subtitleSettings', result => {
+    if (!chrome.runtime.lastError) applySettings(result.subtitleSettings || {});
+  });
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && changes.subtitleSettings) applySettings(changes.subtitleSettings.newValue || defaults);
+  });
+  document.addEventListener('fullscreenchange', attach);
+  window.addEventListener('resize', render);
+  window.addEventListener('scroll', render, { passive: true });
+  // Periodic re-selection also handles players replaced without a navigation event.
+  attach();
+  setInterval(attach, 500);
+  setInterval(render, 100);
+})();
