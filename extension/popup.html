@@ -1,44 +1,90 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Local subtitles</title>
-<style>
-*{box-sizing:border-box}body{width:350px;margin:0;padding:18px;background:#101722;color:#f1f5fa;font:13px system-ui,sans-serif}
-h1{font-size:20px;margin:0 0 4px}p{margin:4px 0 12px;color:#aab8cb;line-height:1.5}section{border:1px solid #314057;border-radius:12px;padding:12px;margin:12px 0}
-h2{font-size:13px;margin:0 0 10px;color:#cfdaea}button,input{font:inherit}button{border:1px solid #42526a;background:#263449;color:#fff;padding:9px;border-radius:7px;cursor:pointer}button:hover{background:#354861}button:disabled{opacity:.45;cursor:default}button.primary{background:#67d9c2;color:#10272a;border:0;font-weight:700;width:100%}
-.row{display:flex;gap:7px;align-items:center;margin:8px 0}.row>*{flex:1}.row label{flex:1.4}input[type=range]{width:100%;accent-color:#67d9c2}input[type=color]{width:44px;height:28px;background:none;border:0}output{font-variant-numeric:tabular-nums;text-align:right;color:#b7dbdc}.status{font-weight:600;overflow-wrap:anywhere}.err{color:#ffb4a9;min-height:1em}footer{font-size:11px;color:#aab8cb;text-align:center}button:focus-visible,input:focus-visible{outline:2px solid #67d9c2;outline-offset:2px}
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Local subtitles</title>
+  <link rel="stylesheet" href="popup.css">
 </head>
 <body>
-<h1>Local subtitles</h1>
-<p>Netflix &amp; Prime Video · SRT / WebVTT</p>
-<section>
-<div id="status" class="status" role="status">Checking player…</div>
-<p id="detail"></p>
-<input id="file" type="file" accept=".srt,.vtt" hidden>
-<button id="load" class="primary" disabled>Choose subtitle file</button>
-<div class="row"><button id="toggle" disabled>Hide</button><button id="clear" disabled>Remove</button></div>
-<div id="error" class="err" role="alert"></div>
-</section>
-<section>
-<h2>Timing</h2>
-<div class="row"><button id="earlier" disabled>−0.5s</button><output id="delay">0.00s</output><button id="later" disabled>+0.5s</button></div>
-<div class="row"><button id="reset-delay" disabled>Reset timing</button></div>
-<p>Positive values show subtitles later.</p>
-</section>
-<section>
-<h2>Appearance</h2>
-<div class="row"><label for="size">Font size</label><input id="size" type="range" min="16" max="60" value="28"><output id="size-value">28px</output></div>
-<div class="row"><label for="bottom">Height</label><input id="bottom" type="range" min="2" max="45" value="12"><output id="bottom-value">12%</output></div>
-<div class="row"><label for="background">Background</label><input id="background" type="range" min="0" max="100" value="80"><output id="background-value">80%</output></div>
-<div class="row"><label for="color">Text color</label><input id="color" type="color" value="#ffffff"></div>
-<button id="reset-style">Reset appearance</button>
-</section>
-<div class="row"><button id="netflix">Open Netflix</button><button id="prime">Open Prime Video</button></div>
-<footer>v2.1.0 · Files stay on your device</footer>
-<script src="subtitle-parser.js"></script>
-<script src="popup.js"></script>
+  <header class="header">
+    <img class="logo" src="icon48.png" alt="">
+    <div class="brand">
+      <h1>Local subtitles</h1>
+      <p>Netflix &amp; Prime Video</p>
+    </div>
+    <button id="refresh" class="icon-button" type="button" title="Refresh player status" aria-label="Refresh player status">↻</button>
+  </header>
+
+  <main>
+    <section class="panel player-panel" aria-label="Subtitle file">
+      <div class="status-line">
+        <span id="status-dot" class="status-dot" data-state="waiting" aria-hidden="true"></span>
+        <span id="status" role="status">Checking player…</span>
+      </div>
+      <p id="detail" class="detail">Looking for a connected video player.</p>
+      <input id="file" type="file" accept=".srt,.vtt" hidden>
+      <button id="load" class="upload" disabled>
+        <span class="upload-symbol" aria-hidden="true">+</span>
+        <span class="upload-copy"><strong>Choose subtitle file</strong><small>SRT or WebVTT · UTF-8 / UTF-16</small></span>
+        <span class="chevron" aria-hidden="true">›</span>
+      </button>
+      <div class="actions">
+        <button id="toggle" disabled>Show</button>
+        <button id="clear" class="danger" disabled>Remove</button>
+      </div>
+      <p id="error" class="error" role="alert" hidden></p>
+    </section>
+
+    <section class="panel timing-panel">
+      <div class="section-heading">
+        <h2>Subtitle timing</h2>
+        <button id="reset-delay" class="text-button" disabled>Reset</button>
+      </div>
+      <div class="timing-stepper">
+        <button id="earlier" disabled aria-label="Show subtitles half a second earlier">− 0.5s</button>
+        <output id="delay" aria-label="Current subtitle delay">0.00s</output>
+        <button id="later" disabled aria-label="Show subtitles half a second later">+ 0.5s</button>
+      </div>
+      <p class="helper">− Earlier <span>+</span> Later</p>
+    </section>
+
+    <details class="panel appearance-panel">
+      <summary>
+        <h2>Appearance</h2>
+        <span class="details-arrow" aria-hidden="true">⌄</span>
+      </summary>
+      <div class="appearance-content">
+        <div class="preview" aria-label="Sample subtitle preview">
+          <div class="preview-label">Preview</div>
+          <div id="preview-caption" class="preview-caption"><span lang="si">ආයුබෝවන්!</span> <span lang="en">Hello!</span></div>
+        </div>
+        <div class="setting">
+          <label for="size">Font size</label><output id="size-value" for="size">28px</output>
+          <input id="size" type="range" min="16" max="60" value="28">
+        </div>
+        <div class="setting">
+          <label for="bottom">Vertical position</label><output id="bottom-value" for="bottom">12%</output>
+          <input id="bottom" type="range" min="2" max="45" value="12">
+        </div>
+        <div class="setting">
+          <label for="background">Background opacity</label><output id="background-value" for="background">80%</output>
+          <input id="background" type="range" min="0" max="100" value="80">
+        </div>
+        <div class="color-row">
+          <label for="color">Text color</label>
+          <input id="color" type="color" value="#ffffff">
+          <button id="reset-style" class="text-button">Reset style</button>
+        </div>
+      </div>
+    </details>
+  </main>
+  <nav class="quick-links" aria-label="Streaming platforms">
+    <button id="netflix"><span class="service-dot netflix" aria-hidden="true"></span>Netflix <span aria-hidden="true">↗</span></button>
+    <button id="prime"><span class="service-dot prime" aria-hidden="true"></span>Prime Video <span aria-hidden="true">↗</span></button>
+  </nav>
+  <footer><span>Files stay on your device</span><span id="version">v2.1.1</span></footer>
+  <script src="subtitle-parser.js"></script>
+  <script src="popup.js"></script>
 </body>
 </html>
