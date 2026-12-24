@@ -2,6 +2,14 @@
 
 A Chromium extension for loading local Sinhala and other Unicode subtitle files on Netflix and Amazon Prime Video. Not affiliated with either streaming service.
 
+## What's new in v2.1.2
+
+- Fix ZIP packaging to include the popup stylesheet and use the manifest version in the filename.
+- Fix the player connection indicator so hiding subtitles does not look like a lost connection.
+- Read the popup version directly from the extension manifest.
+
+On Windows, run `package-extension.bat` to create the versioned extension ZIP. Extract it and select the extracted folder containing `manifest.json` when loading unpacked.
+
 ## What's new in v2.1.1
 
 - Refreshed compact dark popup, clearer player connection status and timing controls.
@@ -65,3 +73,4 @@ Only appearance settings are written to browser local storage. Subtitle contents
 ## License
 
 MIT — see [LICENSE](LICENSE).
+
