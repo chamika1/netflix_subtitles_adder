@@ -12,10 +12,10 @@ function renderControls() {
 }
 function paint(s) {
   state = s;
-  $('status-dot').dataset.state = s.subtitlesLoaded ? (s.active ? 'ready' : 'waiting') : s.videoFound ? 'ready' : 'waiting';
+  $('status-dot').dataset.state = s.videoFound ? 'ready' : 'waiting';
   $('status').textContent = s.subtitlesLoaded ? s.filename : s.videoFound ? 'Player connected' : 'Waiting for video';
   $('detail').textContent = s.nativeFullscreen ? 'Exit native fullscreen to see custom subtitles.' :
-    s.subtitlesLoaded ? s.count + ' cues · ' + (s.active ? 'Visible' : 'Hidden') : 'Choose a subtitle file to get started.';
+    s.subtitlesLoaded ? s.count + ' cues · ' + (s.videoFound ? (s.active ? 'Visible' : 'Hidden') : 'Waiting for video') : 'Choose a subtitle file to get started.';
   $('delay').textContent = (s.delay > 0 ? '+' : '') + (s.delay || 0).toFixed(2) + 's';
   $('toggle').textContent = s.active ? 'Hide' : 'Show';
   $('toggle').setAttribute('aria-pressed', String(!!s.active));
@@ -103,6 +103,7 @@ $('reset-delay').addEventListener('click', () => run('setDelay', { delay: 0 }));
 $('netflix').addEventListener('click', () => chrome.tabs.create({ url: 'https://www.netflix.com/' }));
 $('prime').addEventListener('click', () => chrome.tabs.create({ url: 'https://www.primevideo.com/' }));
 (async () => {
+  $('version').textContent = 'v' + chrome.runtime.getManifest().version;
   try {
     const result = await chrome.storage.local.get('subtitleSettings');
     settings = { ...defaults, ...result.subtitleSettings };
@@ -110,3 +111,4 @@ $('prime').addEventListener('click', () => chrome.tabs.create({ url: 'https://ww
   styleUI();
   await connect();
 })();
+
